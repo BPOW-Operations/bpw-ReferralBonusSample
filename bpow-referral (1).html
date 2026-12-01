@@ -262,6 +262,7 @@
   .paper .msg p{margin:0 0 14px; white-space:pre-wrap; word-break:break-word;}
   .paper .msg p:last-child{margin-bottom:0;}
   .paper .msg .ph{color:#98a19a;}
+  .paper .msg a{color:#0e8f5c; text-decoration:underline;}
   .paper::before{content:""; display:block; height:4px; background:linear-gradient(90deg, #13B375, #7be3b8);}
   .paper .msg .pn{border-left:3px solid var(--green); padding-left:12px;}
 
@@ -662,7 +663,7 @@
       o.blocks.push({t:'BPOW helps companies with recruiting and the work around it: sourcing, admin support, data enrichment, AI tools and automation, and end-to-end hiring. I\u2019m happy to introduce you.'});
       if(notes){ o.blocks.push({t:notes, pn:true}); }
       else { o.blocks.push({t:'[Your own words will appear here]', ph:true}); }
-      o.blocks.push({t:'Saad would welcome a conversation about what\u2019s slowing your business down. You can choose a time that suits you here: ' + CAL});
+      o.blocks.push({t:'Saad would welcome a conversation about what\u2019s slowing your business down. Please choose a time that suits you on his calendar: ' + CAL, parts:['Saad would welcome a conversation about what\u2019s slowing your business down. Please ', {a:'choose a time that suits you', href:CAL}, ' on his calendar.']});
       if(join){ o.blocks.push({t:'I\u2019d be glad to join the call too. Just let me know which time you book.'}); }
       o.blocks.push({t:'I\u2019ve copied the BPOW team so you\u2019re in good hands.'});
       o.blocks.push({t:'Warmly,\n' + cDisp});
@@ -680,7 +681,7 @@
       if(s.length) lines.push('What\u2019s weighing on them: ' + listJoin(s));
       o.blocks.push({t:lines.join('\n')});
       if(notes) o.blocks.push({t:'Notes: ' + notes});
-      o.blocks.push({t:'Please have the BPOW team reach out to ' + rnDisp + ' directly, warmly and on behalf of the client. Saad Rasheed would like to speak with them personally. His calendar: ' + CAL});
+      o.blocks.push({t:'Please have the BPOW team reach out to ' + rnDisp + ' directly, warmly and on behalf of the client. Saad Rasheed would like to speak with them personally. His calendar: ' + CAL, parts:['Please have the BPOW team reach out to ' + rnDisp + ' directly, warmly and on behalf of the client. Saad Rasheed would like to speak with them personally. His ', {a:'calendar', href:CAL}, '.']});
     }
     return o;
   }
@@ -731,7 +732,12 @@
       var p=document.createElement('p');
       if(b.ph) p.className='ph';
       if(b.pn) p.className='pn';
-      p.textContent=b.t;
+      if(b.parts){
+        b.parts.forEach(function(x){
+          if(typeof x==='string'){ p.appendChild(document.createTextNode(x)); }
+          else { var a=document.createElement('a'); a.href=x.href; a.textContent=x.a; a.target='_blank'; a.rel='noopener'; p.appendChild(a); }
+        });
+      } else { p.textContent=b.t; }
       msg.appendChild(p);
     });
 
@@ -858,6 +864,22 @@
   $('copyBtn').addEventListener('click', function(){
     var o = build();
     var text = 'To: ' + o.to + (o.cc ? '\nCc: ' + o.cc : '') + '\nSubject: ' + o.subject + '\n\n' + bodyText(o);
+    function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+    var head = '<p>To: ' + esc(o.to) + (o.cc ? '<br>Cc: ' + esc(o.cc) : '') + '<br>Subject: ' + esc(o.subject) + '</p>';
+    var htmlBody = o.blocks.filter(function(b){ return !b.ph; }).map(function(b){
+      if(!b.parts) return '<p>' + esc(b.t).replace(/\n/g, '<br>') + '</p>';
+      return '<p>' + b.parts.map(function(x){ return typeof x==='string' ? esc(x).replace(/\n/g, '<br>') : '<a href="' + esc(x.href) + '">' + esc(x.a) + '</a>'; }).join('') + '</p>';
+    }).join('');
+    if(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write){
+      try{
+        navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([head + htmlBody], {type:'text/html'}),
+          'text/plain': new Blob([text], {type:'text/plain'})
+        })]).then(function(){ $('copyNote').textContent='Copied, with the calendar link ready to paste.'; },
+          function(){ $('copyNote').textContent='Could not copy automatically. Select the email on the right and copy it.'; });
+        return;
+      }catch(err){}
+    }
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(function(){ $('copyNote').textContent='Copied to your clipboard.'; },
         function(){ $('copyNote').textContent='Could not copy automatically. Select the email on the right and copy it.'; });
